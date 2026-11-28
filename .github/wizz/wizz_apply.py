@@ -3729,15 +3729,33 @@ Future<Map<String, dynamic>> wizzBackupBuild() async {
   } catch (_) {}
   // the PC list (newest first): ID, name and platform, no passwords
   final peers = <Map<String, String>>[];
+  final seen = <String>{};
+  void addPeer(String id, String alias, String platform, String hostname, String username) {
+    if (id.isEmpty || !seen.add(id)) return;
+    peers.add({
+      'id': id,
+      'alias': alias,
+      'platform': platform,
+      'hostname': hostname,
+      'username': username,
+    });
+  }
+
+  // the lists the home screen shows (newest first), then anything else stored
   try {
-    final l = jsonDecode(await bind.mainLoadRecentPeersForAb(filter: '')) as List;
-    for (final p in l) {
-      final m = Map<String, dynamic>.from(p as Map);
-      if ((m['id'] ?? '').toString().isEmpty) continue;
-      peers.add({
-        for (final k in const ['id', 'alias', 'platform', 'hostname', 'username'])
-          k: (m[k] ?? '').toString()
-      });
+    for (final p in [...gFFI.recentPeersModel.peers, ...gFFI.favoritePeersModel.peers]) {
+      addPeer(p.id, p.alias, p.platform, p.hostname, p.username);
+    }
+  } catch (_) {}
+  try {
+    final raw = await bind.mainLoadRecentPeersForAb(filter: '');
+    if (raw.isNotEmpty) {
+      for (final p in jsonDecode(raw) as List) {
+        final m = Map<String, dynamic>.from(p as Map);
+        addPeer((m['id'] ?? '').toString(), (m['alias'] ?? '').toString(),
+            (m['platform'] ?? '').toString(), (m['hostname'] ?? '').toString(),
+            (m['username'] ?? '').toString());
+      }
     }
   } catch (_) {}
   return {
