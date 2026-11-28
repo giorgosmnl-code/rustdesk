@@ -8731,4 +8731,88 @@ save(p, '''<?xml version="1.0" encoding="utf-8"?>
 </vector>
 ''')
 
+
+# ===== Wizz #23f: zoomed view follows the cursor only near the edges (AnyDesk-style) =====
+p = 'flutter/lib/mobile/pages/wizz_settings.dart'
+s = load(p)
+s = rep(s, """  static int get mouseAccel => _mouseAccel ??= _int('mouse-accel', 0).clamp(0, 3);
+""", """  static int get mouseAccel => _mouseAccel ??= _int('mouse-accel', 0).clamp(0, 3);
+
+  // zoomed in, mouse mode: when the view starts to follow the cursor
+  static bool? _followEdge;
+  static int? _edgePct;
+  static bool get followEdge => _followEdge ??= _get('follow-edge', 'Y') == 'Y';
+  static set followEdge(bool v) {
+    _followEdge = v;
+    _set('follow-edge', v ? 'Y' : 'N');
+  }
+
+  static int get edgePct => _edgePct ??= _int('edge-pct', 10).clamp(5, 30);
+  static set edgePct(int v) {
+    _edgePct = v.clamp(5, 30);
+    _set('edge-pct', '$_edgePct');
+  }
+""")
+s = rep(s, "  'startup-pcs',\n", "  'startup-pcs', 'follow-edge', 'edge-pct',\n")
+s = rep(s, """            child: const Text('Reset drag (180 ms, 30 px)')),
+""", """            child: const Text('Reset drag (180 ms, 30 px)')),
+        const Divider(height: 32),
+        const Text('When zoomed in', style: TextStyle(fontWeight: FontWeight.bold)),
+        const Text('When the view starts to scroll with the cursor in mouse mode.'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          ChoiceChip(
+            label: const Text('At the edges (AnyDesk-style)'),
+            selected: WizzPrefs.followEdge,
+            onSelected: (_) => setState(() => WizzPrefs.followEdge = true),
+          ),
+          ChoiceChip(
+            label: const Text('From the centre (RustDesk-style)'),
+            selected: !WizzPrefs.followEdge,
+            onSelected: (_) => setState(() => WizzPrefs.followEdge = false),
+          ),
+        ]),
+        if (WizzPrefs.followEdge) ...[
+          const SizedBox(height: 12),
+          Text('Edge zone: ${WizzPrefs.edgePct}% of the screen',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          const Text('The cursor moves freely until it is this close to an edge; then the view scrolls.'),
+          Slider(
+            value: WizzPrefs.edgePct.toDouble(),
+            min: 5,
+            max: 30,
+            divisions: 25,
+            label: '${WizzPrefs.edgePct}%',
+            onChanged: (v) => setState(() => WizzPrefs.edgePct = v.round()),
+          ),
+        ],
+""")
+s += r"""
+
+/// Where the zoomed view starts to follow a cursor moving right/down.
+double wizzFollowHi(double lo, double hi, double centre) => WizzPrefs.followEdge
+    ? hi - (hi - lo) * WizzPrefs.edgePct / 100
+    : centre;
+
+/// Where the zoomed view starts to follow a cursor moving left/up.
+double wizzFollowLo(double lo, double hi, double centre) => WizzPrefs.followEdge
+    ? lo + (hi - lo) * WizzPrefs.edgePct / 100
+    : centre;
+"""
+save(p, s)
+
+p = 'flutter/lib/models/model.dart'
+s = load(p)
+s = rep(s, "import '../mobile/pages/wizz_settings.dart' show wizzMouseFactor;",
+        "import '../mobile/pages/wizz_settings.dart' show wizzMouseFactor, wizzFollowHi, wizzFollowLo;")
+s = rep(s, "      tryMoveCanvasX = _x + dx > cx && maxCanvasCanMove > 0;",
+        "      tryMoveCanvasX = _x + dx > wizzFollowHi(r.left, r.right, cx) && maxCanvasCanMove > 0;")
+s = rep(s, "      tryMoveCanvasX = _x + dx < cx && maxCanvasCanMove < 0;",
+        "      tryMoveCanvasX = _x + dx < wizzFollowLo(r.left, r.right, cx) && maxCanvasCanMove < 0;")
+s = rep(s, "      tryMoveCanvasY = _y + dy > cy && mayCanvasCanMove > 0;",
+        "      tryMoveCanvasY = _y + dy > wizzFollowHi(r.top, r.bottom, cy) && mayCanvasCanMove > 0;")
+s = rep(s, "      tryMoveCanvasY = _y + dy < cy && mayCanvasCanMove < 0;",
+        "      tryMoveCanvasY = _y + dy < wizzFollowLo(r.top, r.bottom, cy) && mayCanvasCanMove < 0;")
+save(p, s)
+
 print('wizz multi-session patch applied')
