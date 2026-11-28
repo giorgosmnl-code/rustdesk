@@ -7283,7 +7283,7 @@ Future<void> wizzPasteClipboard(FFI f) async {
         lastToast = now;
         wizzToast('Pasting… $i/$total  (tap Paste to stop)');
       }
-      await Future.delayed(const Duration(milliseconds: 60));
+      await Future.delayed(const Duration(milliseconds: 120));
     }
     if (_wizzPasting[f] == true && total > 40) {
       wizzToast(cut ? 'Pasted the first 5000 characters' : 'Pasted $total characters');
