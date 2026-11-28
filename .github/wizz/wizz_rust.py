@@ -971,3 +971,40 @@ pub fn session_get_common(
 ''')
 save(p, s)
 print('wizz rust patch applied')
+
+# Restoring a backed-up PC list: a peer file needs its platform/name info, or
+# RustDesk drops it as incomplete the next time it loads the recent list.
+p = 'src/flutter_ffi.rs'
+s = load(p)
+s = rep(s, "pub fn main_set_common(_key: String, _value: String) {\n",
+        """pub fn main_set_common(_key: String, _value: String) {
+    #[cfg(target_os = "android")]
+    if _key == "wizz-peer-restore" {
+        if let Ok(m) = serde_json::from_str::<HashMap<String, String>>(&_value) {
+            let g = |k: &str| m.get(k).cloned().unwrap_or_default();
+            let id = g("id");
+            if !id.is_empty() {
+                let mut c = PeerConfig::load(&id);
+                if c.info.platform.is_empty() {
+                    c.info.platform = g("platform");
+                }
+                if c.info.platform.is_empty() {
+                    c.info.platform = "Windows".to_owned();
+                }
+                if c.info.hostname.is_empty() {
+                    c.info.hostname = g("hostname");
+                }
+                if c.info.username.is_empty() {
+                    c.info.username = g("username");
+                }
+                let alias = g("alias");
+                if !alias.is_empty() {
+                    c.options.insert("alias".to_owned(), alias);
+                }
+                c.store(&id);
+            }
+        }
+        return;
+    }
+""")
+save(p, s)

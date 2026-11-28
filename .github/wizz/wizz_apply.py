@@ -3701,6 +3701,7 @@ const kWizzBackupRdLocal = ['theme', 'lang'];
 
 bool _wizzBackupSkip(String k) {
   final l = k.toLowerCase();
+  if (l == 'local-ip-addr') return true; // this phone's own address
   if (l == 'key') return false; // the server's public key
   return l.contains('password') || l.contains('token') || l.contains('secret') ||
       l.contains('trusted') || l.contains('salt') || l.contains('key-pair');
@@ -3843,11 +3844,11 @@ Future<void> wizzBackupApply(Map<String, dynamic> b) async {
       final m = Map<String, dynamic>.from(p as Map);
       final id = (m['id'] ?? '').toString();
       if (id.isEmpty) continue;
-      final alias = (m['alias'] ?? '').toString();
-      final exists = await bind.mainPeerExists(id: id);
-      if (!exists || alias.isNotEmpty) {
-        await bind.mainSetPeerOption(id: id, key: 'alias', value: alias);
-      }
+      // name/platform are needed, or RustDesk drops the PC as incomplete
+      await bind.mainSetCommon(key: 'wizz-peer-restore', value: jsonEncode({
+        for (final k in const ['id', 'alias', 'platform', 'hostname', 'username'])
+          k: (m[k] ?? '').toString()
+      }));
     } catch (_) {}
   }
 }
