@@ -73,18 +73,13 @@ Android app is built and where things stand.
 - Scripts for café PCs are CMD/batch, run hidden through Gizmo.
 - Never type passwords, keys or tokens into fields for him.
 
-## State as of build #22 (25 Nov 2026)
+## State as of build #23 (28 Nov 2026)
 
-Delivered up to #22. The `wizz-next` branch has the next build ready, not yet
-built:
-
-- **Win key:** a tap while it's lit only switches it off. Previously the tap
-  also sent Win.
-- **Start-up PCs:**
-  - Chosen from a PC's ⋮ menu ("Open on app start") or from Settings →
-    Multiview → Start-up PCs (Add PC, reorder, remove).
-  - They connect straight away on a fresh app start, after the app lock.
-  - The list is included in backups.
+Delivered up to #23: recording (hold the camera button), start-up PCs, the
+zoomed view following the cursor at the edges, downloads that survive
+switching PCs, disconnect warnings, real keys in no-predictions mode, the Win
+key fix, and the Paste key at ~33 chars/s. `wizz-next` = `master`, with
+nothing pending.
 
 ### Parked ideas (only when George asks)
 
