@@ -8834,4 +8834,51 @@ s = rep(s, "      tryMoveCanvasY = _y + dy < cy && mayCanvasCanMove < 0;",
         "      tryMoveCanvasY = _y + dy < wizzFollowLo(r.top, r.bottom, cy) && mayCanvasCanMove < 0;")
 save(p, s)
 
+
+# ===== Wizz #24: Android's back/home buttons stay visible in sessions =====
+p = 'flutter/lib/mobile/pages/wizz_settings.dart'
+s = load(p)
+s = rep(s, "  static int get mouseAccel => _mouseAccel ??= _int('mouse-accel', 0).clamp(0, 3);\n",
+        """  static int get mouseAccel => _mouseAccel ??= _int('mouse-accel', 0).clamp(0, 3);
+
+  /// Keep Android's navigation buttons on screen during sessions.
+  static bool get keepNavBar => _get('nav-bar', 'Y') == 'Y';
+  static set keepNavBar(bool v) => _set('nav-bar', v ? 'Y' : 'N');
+""")
+s = rep(s, "  'startup-pcs', 'follow-edge', 'edge-pct',\n", "  'startup-pcs', 'follow-edge', 'edge-pct', 'nav-bar',\n")
+s = rep(s, """        SwitchListTile(
+          title: const Text('Float over the screen'),""", """        SwitchListTile(
+          title: const Text('Keep Android\\'s back/home buttons visible'),
+          subtitle: const Text('Off: full screen, the buttons appear only when you swipe up'),
+          value: WizzPrefs.keepNavBar,
+          onChanged: (v) => setState(() => WizzPrefs.keepNavBar = v),
+        ),
+        SwitchListTile(
+          title: const Text('Float over the screen'),""")
+s += r"""
+
+/// System bars inside a session: status bar hidden; navigation buttons kept
+/// unless full screen was chosen.
+void wizzSessionUi() {
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+      overlays: WizzPrefs.keepNavBar ? const [SystemUiOverlay.bottom] : const []);
+}
+"""
+save(p, s)
+
+p = 'flutter/lib/mobile/pages/remote_page.dart'
+s = load(p)
+n = s.count("SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);")
+assert n == 2, n
+s = s.replace("SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);", "wizzSessionUi();")
+# the toolbar, extra keys and download bar sit above the navigation buttons
+s = rep(s, "                  _bottomWidget(),\n", "                  SafeArea(top: false, child: _bottomWidget()),\n")
+save(p, s)
+
+p = 'flutter/lib/mobile/pages/wizz_switcher.dart'
+s = load(p)
+s = rep(s, "    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);\n    gFFI.invokeMethod(\"enable_soft_keyboard\", false);",
+        "    wizzSessionUi();\n    gFFI.invokeMethod(\"enable_soft_keyboard\", false);")
+save(p, s)
+
 print('wizz multi-session patch applied')
